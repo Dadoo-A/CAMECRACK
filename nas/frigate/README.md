@@ -31,8 +31,9 @@ Then check **System > Metrics**: the detector should show an inference time, and
   Stop any other go2rtc that reads the LSC camera directly.
 - The restream on 8554 has no login, so the compose file only binds it to `127.0.0.1`.
 - **LSC frame rate**: about 15 fps by day and 10 at night (the camera slows down in the dark).
-- **LSC is read over UDP** (`#transport=udp`). Over TCP the picture freezes when the camera's send
-  queue fills up. If no picture arrives through Docker, remove that suffix to go back to TCP.
+- **Both cameras are read over UDP** (`#transport=udp`). On the LSC, TCP freezes the picture when the
+  camera's send queue fills up; the YYOS camera works well either way. If no picture arrives through
+  Docker, remove that suffix to go back to TCP.
 - **LSC is decoded by the CPU**: the Intel decoder garbled part of its frames on Windows. To try the
   iGPU anyway, remove `hwaccel_args: []` from that camera and check the picture.
 - **Least delay**: the Frigate UI plays over MSE. For WebRTC, open

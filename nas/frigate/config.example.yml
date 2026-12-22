@@ -39,9 +39,9 @@ go2rtc:
     lsc_h264:
       - "ffmpeg:lsc#video=h264#audio=copy"
     yy:
-      - rtsp://{FRIGATE_YY_HOST}:8554/stream0
+      - rtsp://{FRIGATE_YY_HOST}:8554/stream0#transport=udp
     yy_sub:
-      - rtsp://{FRIGATE_YY_HOST}:8554/stream1
+      - rtsp://{FRIGATE_YY_HOST}:8554/stream1#transport=udp
   webrtc:
     candidates:
       - "${FRIGATE_HOST_IP}:8555"      # expanded by go2rtc itself, hence the ${} syntax
