@@ -188,7 +188,7 @@ hooked=0; grep -q "$HOOK_TAG" /etc/config/sensor_driver.sh && hooked=1
 # Telnet (passwordless root shell, port 24) only when asked: TELNET=on in liberator.conf.
 set_telnet() {
   [ -d "$CC" ] || return 0
-  if [ "$TELNET" = "on" ]; then [ -f "$CC/telnet_on" ] || { : > "$CC/telnet_on"; sync; log "telnet enabled"; }
+  if [ "$TELNET" = "on" ]; then [ -f "$CC/telnet_on" ] || { : > "$CC/telnet_on"; sync; [ -f "$CC/telnet_on" ] && log "telnet enabled" || log "WARN: could not create telnet_on marker (flash full?)"; }
   else [ -f "$CC/telnet_on" ] && { rm -f "$CC/telnet_on"; sync; log "telnet disabled"; }; fi
 }
 
@@ -246,6 +246,7 @@ fi
 log "etc/config saved to ${T#$SD/}"
 
 mkdir -p "$CC"
+rm -f "$CC"/*.new 2>/dev/null; sync    # drop any ".new" left orphaned by a failed earlier run
 put() { # put <source> <name>: verified, atomic copy; returns 1 = not enough space
   s=$1; d=$CC/$2
   [ "$(md5 "$s")" = "$(md5 "$d")" ] && return 0
@@ -263,13 +264,22 @@ put() { # put <source> <name>: verified, atomic copy; returns 1 = not enough spa
   if [ $(( $(free_b) - need )) -lt $MARGIN ] && [ -f "$d" ]; then
     cp "$d" /tmp/cc_old && rm -f "$d" && sync
   fi
+  rm -f "$d.new"; sync                         # clear an orphan staged copy of this file
   cp "$s" "$d.new" 2>/dev/null; sync
   if [ "$(md5 "$s")" != "$(md5 "$d.new")" ]; then
     rm -f "$d.new"; sync
     [ -f /tmp/cc_old ] && cp /tmp/cc_old "$d" && sync && log "kept the previous $2"
     log "ERROR copying $2 ($(free_b) bytes free)"; return 1
   fi
-  mv "$d.new" "$d"; case "$2" in *.sh) chmod 755 "$d" ;; esac
+  # commit atomically; on jffs2 a rename can still fail with the flash nearly full (it needs
+  # space for the new directory entry) — mv must be checked, and the result re-verified, or a
+  # staged ".new" is left orphaned and the real file is missing (the 2026-12-22 LSC bug).
+  if ! mv "$d.new" "$d" 2>/dev/null || [ "$(md5 "$s")" != "$(md5 "$d")" ]; then
+    rm -f "$d.new"; sync
+    [ -f /tmp/cc_old ] && cp /tmp/cc_old "$d" && sync && log "kept the previous $2"
+    log "ERROR installing $2: rename failed ($(free_b) bytes free)"; return 1
+  fi
+  case "$2" in *.sh) chmod 755 "$d" ;; esac
   log "installed $2"
 }
 
