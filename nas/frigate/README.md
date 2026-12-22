@@ -30,8 +30,14 @@ Then check **System > Metrics**: the detector should show an inference time, and
   client. On the same host, use `rtsp://127.0.0.1:8554/lsc_h264` (or `lsc`, `yy`, `yy_sub`).
   Stop any other go2rtc that reads the LSC camera directly.
 - The restream on 8554 has no login, so the compose file only binds it to `127.0.0.1`.
-- The LSC camera delivers fewer frames than its nominal 15 fps (about 7 to 10 measured). This is
-  enough for detection (5 fps), but its recordings can look jerky.
+- **LSC frame rate**: about 15 fps by day and 10 at night (the camera slows down in the dark).
+- **LSC is read over UDP** (`#transport=udp`). Over TCP the picture freezes when the camera's send
+  queue fills up. If no picture arrives through Docker, remove that suffix to go back to TCP.
+- **LSC is decoded by the CPU**: the Intel decoder garbled part of its frames on Windows. To try the
+  iGPU anyway, remove `hwaccel_args: []` from that camera and check the picture.
+- **Least delay**: the Frigate UI plays over MSE. For WebRTC, open
+  `https://<your-frigate-domain>/live/webrtc/webrtc.html?src=lsc` (Chrome for H265) or `?src=yy`,
+  from the LAN. `lsc_h264` is re-encoded, so it is slower.
 - PTZ is not configured in Frigate. The LSC camera only has ONVIF when it runs from its SD card, and
   ONVIF PTZ is reported as non-working on YYOS. Use the camera web page or Home Assistant instead.
 - Retention: 3 days of motion, 14 days of alerts (person) and detections (cat). Change it in `record`.

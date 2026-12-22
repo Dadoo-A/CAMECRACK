@@ -31,11 +31,13 @@ ffmpeg:
 go2rtc:
   streams:
     # The LSC RTSP server handles a single client: everything else must read this restream.
+    # UDP on purpose: over TCP the camera's send queue fills up and the picture freezes.
     lsc:
-      - rtsp://{FRIGATE_LSC_HOST}:554/main_ch
+      - rtsp://{FRIGATE_LSC_HOST}:554/main_ch#transport=udp
     # H264 copy for browsers that cannot play H265. Only encoded while someone is watching.
+    # Adds delay: prefer the original stream when the browser plays H265.
     lsc_h264:
-      - "ffmpeg:lsc#video=h264#audio=copy#hardware"
+      - "ffmpeg:lsc#video=h264#audio=copy"
     yy:
       - rtsp://{FRIGATE_YY_HOST}:8554/stream0
     yy_sub:
@@ -80,6 +82,8 @@ cameras:
   lsc:
     friendly_name: LSC
     ffmpeg:
+      # CPU decoding: the Intel decoder garbled part of this camera's frames (seen on Windows/D3D11).
+      hwaccel_args: []
       apple_compatibility: true  # H265 recordings playable on iPhone / Safari
       output_args:
         record: preset-record-generic-audio-copy   # already AAC
@@ -96,8 +100,8 @@ cameras:
       fps: 5
     live:
       streams:
+        Original H265: lsc                  # least delay
         H264 (all browsers): lsc_h264
-        Original H265: lsc
 
   # Anyka AK3918AV130 (YYOS): H264 main stream for recording, 640x360 sub-stream for detection.
   yy:
