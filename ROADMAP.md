@@ -154,6 +154,8 @@ Detect a face in the stream and **make the camera follow it** (closed-loop PTZ).
 ### 8. Recording (PC-side mini NVR)
 - **Continuous or event** recording on the PC (nothing on the camera in no-SD mode).
 - **Frigate** option (object/person detection + NVR, integrated with HA).
+  Config for both cameras in [`nas/frigate/`](nas/frigate/README.md) (2026-12-22): checked against the
+  Frigate 0.18.4 schema and the live streams, not deployed yet.
 
 ### 9. Advanced home automation
 - **MQTT**: publish state + events to HA (beyond ONVIF/RTSP).

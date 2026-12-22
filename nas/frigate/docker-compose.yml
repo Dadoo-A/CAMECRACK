@@ -1,0 +1,41 @@
+# Frigate NVR for CAMECRACK cameras, on a Linux Docker host with an Intel iGPU (NAS, mini PC).
+# Can be pasted as is into a Portainer stack.
+#
+# Variables (Portainer "Environment variables", or a .env file next to this one):
+#   CONFIG_ROOT   folder holding the container configs    e.g. /srv/docker
+#   MEDIA_ROOT    folder for recordings, on a large disk  e.g. /srv/frigate-media
+#   HOST_IP       LAN IP of this host (WebRTC live view)
+#   LSC_HOST      IP of the AK3918EV330 camera (RTSP 554)
+#   YY_HOST       IP of the YYOS camera (RTSP 8554)
+#
+# Before the first start: copy config.example.yml to ${CONFIG_ROOT}/frigate/config.yml
+services:
+  frigate:
+    image: ghcr.io/blakeblackshear/frigate:0.18.4
+    container_name: frigate
+    restart: unless-stopped
+    stop_grace_period: 30s
+    shm_size: "256mb"
+    labels:
+      - wud.tag.include=^\d+\.\d+\.\d+$$
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128   # Intel iGPU: video decoding + detection
+    environment:
+      - TZ=Europe/Paris
+      # Only variables starting with FRIGATE_ can be used in config.yml
+      - FRIGATE_HOST_IP=${HOST_IP:?set HOST_IP}
+      - FRIGATE_LSC_HOST=${LSC_HOST:?set LSC_HOST}
+      - FRIGATE_YY_HOST=${YY_HOST:?set YY_HOST}
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - ${CONFIG_ROOT:?set CONFIG_ROOT}/frigate:/config
+      - ${MEDIA_ROOT:?set MEDIA_ROOT}:/media/frigate
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 1000000000
+    ports:
+      - "127.0.0.1:8971:8971"          # web UI (with login), to publish through a reverse proxy
+      - "127.0.0.1:8554:8554"          # RTSP restream, no login: local use (Home Assistant on this host)
+      - "${HOST_IP}:8555:8555/tcp"     # WebRTC
+      - "${HOST_IP}:8555:8555/udp"

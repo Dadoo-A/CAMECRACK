@@ -1,0 +1,123 @@
+# Frigate 0.18 configuration for two CAMECRACK cameras.
+# Copy to <CONFIG_ROOT>/frigate/config.yml. The {FRIGATE_*} values come from the compose file.
+
+mqtt:
+  enabled: false          # only needed for the Frigate integration of Home Assistant
+
+tls:
+  enabled: false          # HTTPS is handled by the reverse proxy
+
+auth:
+  enabled: true           # admin password: printed once in the logs at the first start
+  cookie_secure: true     # the UI is only reached over HTTPS
+
+detectors:
+  ov:
+    type: openvino
+    device: GPU
+
+# Model shipped in the Frigate image
+model:
+  width: 300
+  height: 300
+  input_tensor: nhwc
+  input_pixel_format: bgr
+  path: /openvino-model/ssdlite_mobilenet_v2.xml
+  labelmap_path: /openvino-model/coco_91cl_bkgr.txt
+
+ffmpeg:
+  hwaccel_args: preset-vaapi     # H264 and H265
+
+go2rtc:
+  streams:
+    # The LSC RTSP server handles a single client: everything else must read this restream.
+    lsc:
+      - rtsp://{FRIGATE_LSC_HOST}:554/main_ch
+    # H264 copy for browsers that cannot play H265. Only encoded while someone is watching.
+    lsc_h264:
+      - "ffmpeg:lsc#video=h264#audio=copy#hardware"
+    yy:
+      - rtsp://{FRIGATE_YY_HOST}:8554/stream0
+    yy_sub:
+      - rtsp://{FRIGATE_YY_HOST}:8554/stream1
+  webrtc:
+    candidates:
+      - "${FRIGATE_HOST_IP}:8555"      # expanded by go2rtc itself, hence the ${} syntax
+
+objects:
+  track:
+    - person
+    - cat
+
+review:
+  alerts:
+    labels:
+      - person
+  detections:
+    labels:
+      - cat
+
+record:
+  enabled: true
+  continuous:
+    days: 0
+  motion:
+    days: 3               # every segment with motion
+  alerts:
+    retain:
+      days: 14
+  detections:
+    retain:
+      days: 14
+
+snapshots:
+  enabled: true
+  retain:
+    default: 14
+
+cameras:
+  # Anyka AK3918EV330: one H265 2304x1296 stream, used for both recording and detection.
+  lsc:
+    friendly_name: LSC
+    ffmpeg:
+      apple_compatibility: true  # H265 recordings playable on iPhone / Safari
+      output_args:
+        record: preset-record-generic-audio-copy   # already AAC
+      inputs:
+        - path: rtsp://127.0.0.1:8554/lsc
+          input_args: preset-rtsp-restream
+          roles:
+            - record
+            - detect
+    detect:
+      enabled: true
+      width: 1280
+      height: 720
+      fps: 5
+    live:
+      streams:
+        H264 (all browsers): lsc_h264
+        Original H265: lsc
+
+  # Anyka AK3918AV130 (YYOS): H264 main stream for recording, 640x360 sub-stream for detection.
+  yy:
+    friendly_name: YY
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/yy
+          input_args: preset-rtsp-restream
+          roles:
+            - record
+        - path: rtsp://127.0.0.1:8554/yy_sub
+          input_args: preset-rtsp-restream
+          roles:
+            - detect
+    detect:
+      enabled: true
+      width: 640
+      height: 360
+      fps: 5
+    live:
+      streams:
+        Main: yy
+        Light: yy_sub
