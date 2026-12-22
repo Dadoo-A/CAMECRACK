@@ -277,6 +277,48 @@ Details: [`installer/no-sd/README.md`](installer/no-sd/README.md),
 [`installer/no-sd/AP-NOTES.md`](installer/no-sd/AP-NOTES.md) (hotspot),
 [`ROADMAP.md`](ROADMAP.md).
 
+## Other firmware on the same SoC family: Anyka AK3918 "YYOS" (Tuya)
+
+Some Tuya cameras use the **same Anyka AK3918 SoC family but a different firmware**, branded
+**"YYOS"** (app binary `yy_cam`, Buildroot/uClibc, `/appfs` squashfs + `/config` jffs2). On these
+units the liberator above does **not** apply (different boot flow), but the outcome you want —
+**a local stream with no cloud** — is often reachable without writing any new code, because
+`yy_cam` already **embeds a full RTSP + ONVIF server that ships disabled**.
+
+> Rooting a YYOS unit (telnet over an SD-card debug hook) is covered by the community project
+> [`alex-so-3/lsc-ak3918-yyos-root`](https://github.com/alex-so-3/lsc-ak3918-yyos-root), which
+> targets this exact hardware. The notes below only document how to **enable the built-in local
+> RTSP/ONVIF** once you have a root shell.
+
+**Enable local RTSP + ONVIF** — with a root shell on the camera, create `/config/param.conf`
+(jffs2, so it **persists across reboots and works with no SD card inserted**):
+
+```ini
+[rtsp]
+rtsp_on_off = 1
+
+[onvif]
+onvif_on_off = 1
+```
+
+then reboot. `yy_cam` reads it at startup and starts the servers:
+
+| What | Where |
+|---|---|
+| RTSP main stream | `rtsp://<camera-ip>:8554/stream0` (H264, full resolution + G711 audio) |
+| RTSP sub stream | `rtsp://<camera-ip>:8554/stream1` (H264, low resolution — good for thumbnails) |
+| ONVIF | `http://<camera-ip>:5000/onvif/device_service` (user `admin`, empty password) |
+| WS-Discovery | UDP 3702 |
+
+RTSP needs no authentication by default. The Tuya service (port 6668) keeps running alongside;
+block WAN egress if you want it fully local. An equivalent toggle exists over Tuya LAN
+(data point **237 = true**, which makes `yy_cam` write the same `param.conf`) if you have the
+device's local key. ONVIF PTZ is a non-working stub on this firmware; drive PTZ over Tuya instead.
+
+> The **video** persists with no SD card (it is a flash setting). A **root shell**, however, needs
+> the SD debug hook inserted: this firmware has no writable boot hook off the SD card, and its
+> bootloader is locked — do not try to reflash it.
+
 ## Tested hardware & compatibility
 
 | | Tested unit |
@@ -326,6 +368,7 @@ Different SoC families (Ingenic, e.g. Wyze-like cameras) are **not** supported.
 - Video gateway: [go2rtc](https://github.com/AlexxIT/go2rtc).
 - Hotspot: hostapd 2.8 built statically (musl, ARMv5), lead found thanks to
   [akost-firmware](https://github.com/michelostojski/akost-firmware).
+- YYOS variant (rooting + background): [lsc-ak3918-yyos-root](https://github.com/alex-so-3/lsc-ak3918-yyos-root).
 
 ## License
 

@@ -29,6 +29,13 @@ Taking an LSC/Tuya camera (Anyka AK3918EV330) **100 % local**, with no cloud.
   portal** (static hostapd 2.8) + 3 short button presses; apostrophes in SSID/password supported.
 - **Custom sounds**: English voice jingle and custom beep instead of the Chinese factory prompts.
 - **Low-latency video**: WebRTC H265 on Chrome (MSE fallback on Edge); no audio over WebRTC.
+- **Second firmware family — Anyka AK3918 "YYOS" (Tuya)** (2026-12-22): same SoC family, different
+  firmware (app `yy_cam`), Tuya/WebRTC only by default. It embeds a **disabled built-in RTSP + ONVIF
+  server**; enabled by writing `/config/param.conf` (`[rtsp] rtsp_on_off=1`, `[onvif] onvif_on_off=1`)
+  and rebooting — persists in flash, works with no SD card. Local streams `rtsp://<ip>:8554/stream0`
+  (H264 main) + `/stream1` (sub), ONVIF on 5000, no RTSP auth. Rooting/background: credit
+  `alex-so-3/lsc-ak3918-yyos-root`. Root shell still needs the SD debug hook (no card-less boot hook
+  on this firmware); the video does not. See README for details.
 
 ## 🧭 To do
 
