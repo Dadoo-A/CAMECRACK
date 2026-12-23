@@ -59,8 +59,9 @@ review:
     labels:
       - cat
 
+# Live view only: nothing is recorded. Set to true to keep videos (retention below).
 record:
-  enabled: true
+  enabled: false
   continuous:
     days: 0
   motion:
@@ -73,7 +74,7 @@ record:
       days: 14
 
 snapshots:
-  enabled: true
+  enabled: false
   retain:
     default: 14
 
@@ -94,7 +95,7 @@ cameras:
             - record
             - detect
     detect:
-      enabled: true
+      enabled: false            # true = person and cat detection
       width: 1280
       height: 720
       fps: 5
@@ -117,7 +118,7 @@ cameras:
           roles:
             - detect
     detect:
-      enabled: true
+      enabled: false            # true = person and cat detection
       width: 640
       height: 360
       fps: 5

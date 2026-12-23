@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- CAMECRACK: both cameras live over WebRTC, with as little delay as possible.
+     Served by Frigate at /cams (see docker-compose.yml); uses the Frigate login. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Cams</title>
+<style>
+  * { box-sizing: border-box; margin: 0 }
+  body { background: #000; color: #ddd; font: 14px system-ui, sans-serif; min-height: 100dvh;
+         display: grid; gap: 4px; align-content: center;
+         grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)) }
+  .cam { position: relative; aspect-ratio: 16/9; background: #111; overflow: hidden }
+  video { width: 100%; height: 100%; object-fit: contain; display: block; cursor: pointer }
+  .cam span { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 6px;
+              background: #000a; pointer-events: none }
+</style>
+</head>
+<body>
+<script>
+// For each camera: the original stream, then the H.264 copy for browsers without H265 over WebRTC.
+const CAMS = [
+  { name: 'LSC', streams: ['lsc', 'lsc_h264'] },
+  { name: 'YY',  streams: ['yy'] },
+];
+const H265 = !!RTCRtpReceiver.getCapabilities?.('video')?.codecs.some(c => /h265/i.test(c.mimeType));
+const WS = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/live/webrtc/api/ws?src=';
+
+class Cam {
+  constructor({ name, streams }) {
+    this.name = name; this.streams = streams;
+    this.index = H265 ? 0 : streams.length - 1; this.failures = 0;
+    const box = document.createElement('div'); box.className = 'cam';
+    this.video = document.createElement('video');
+    Object.assign(this.video, { muted: true, autoplay: true, playsInline: true });
+    this.label = document.createElement('span');
+    box.append(this.video, this.label); document.body.append(box);
+    this.video.onclick = () => document.fullscreenElement ? document.exitFullscreen()
+      : box.requestFullscreen ? box.requestFullscreen() : this.video.webkitEnterFullscreen?.();
+    this.start();
+  }
+  stop() {
+    clearInterval(this.watch); clearTimeout(this.retry);
+    if (this.ws) { this.ws.onclose = this.ws.onmessage = null; this.ws.close(); }
+    this.pc?.close(); this.ws = this.pc = null;
+  }
+  fail(neverPlayed) {
+    this.stop();
+    // One miss is usually the camera itself: retry, and switch streams only after two in a row.
+    if (neverPlayed && ++this.failures % 2 === 0) this.index = (this.index + 1) % this.streams.length;
+    this.label.textContent = this.name + ' · reconnecting';
+    this.retry = setTimeout(() => this.start(), 1500);
+  }
+  start() {
+    this.stop();
+    this.label.textContent = this.name + ' · connecting';
+    const pc = this.pc = new RTCPeerConnection();
+    const ws = this.ws = new WebSocket(WS + this.streams[this.index]);
+    let played = false, lastTime = -1, idle = 0;
+    pc.addTransceiver('video', { direction: 'recvonly' });
+    pc.ontrack = e => {
+      // Show frames as soon as they arrive instead of smoothing them out.
+      if ('jitterBufferTarget' in e.receiver) e.receiver.jitterBufferTarget = 0;
+      if ('playoutDelayHint' in e.receiver) e.receiver.playoutDelayHint = 0;
+      this.video.srcObject = new MediaStream([e.track]);
+      this.video.play().catch(() => {});
+    };
+    pc.onicecandidate = e => ws.readyState === 1 &&
+      ws.send(JSON.stringify({ type: 'webrtc/candidate', value: e.candidate?.candidate ?? '' }));
+    pc.onconnectionstatechange = () => pc.connectionState === 'failed' && this.fail(!played);
+    ws.onopen = async () => {
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      ws.send(JSON.stringify({ type: 'webrtc/offer', value: offer.sdp }));
+    };
+    ws.onmessage = async e => {
+      const m = JSON.parse(e.data);
+      if (m.type === 'webrtc/answer') await pc.setRemoteDescription({ type: 'answer', sdp: m.value });
+      else if (m.type === 'webrtc/candidate') pc.addIceCandidate({ candidate: m.value, sdpMid: '0' }).catch(() => {});
+      else if (m.type === 'error') this.fail(true);
+    };
+    // The WebSocket only carries the setup: its end matters only before the picture shows.
+    ws.onclose = async () => {
+      if (played) return;
+      const r = await fetch('/api/profile').catch(() => null);
+      if (r?.status === 401) location.href = '/login'; else if (this.ws === ws) this.fail(false);
+    };
+    this.watch = setInterval(() => {
+      const t = this.video.currentTime;
+      if (t !== lastTime && this.video.videoWidth) {
+        lastTime = t; idle = 0;
+        if (!played) { played = true; this.failures = 0; this.label.textContent = this.name; }
+      } else if (++idle >= 8) this.fail(!played);
+    }, 1000);
+  }
+}
+const cams = CAMS.map(c => new Cam(c));
+// Phones drop the connection in the background: start clean when coming back.
+document.addEventListener('visibilitychange', () =>
+  cams.forEach(c => document.hidden ? c.stop() : c.start()));
+</script>
+</body>
+</html>

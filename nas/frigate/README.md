@@ -42,3 +42,14 @@ Then check **System > Metrics**: the detector should show an inference time, and
 - PTZ is not configured in Frigate. The LSC camera only has ONVIF when it runs from its SD card, and
   ONVIF PTZ is reported as non-working on YYOS. Use the camera web page or Home Assistant instead.
 - Retention: 3 days of motion, 14 days of alerts (person) and detections (cat). Change it in `record`.
+
+## Fast live view
+
+`cams.html` shows both cameras over WebRTC with almost no buffer. The compose file mounts it into
+Frigate's web folder: open `https://<your-frigate-domain>/cams` from the LAN, after signing in to
+Frigate. Copy it to `${CONFIG_ROOT}/frigate/` **before** updating the stack, otherwise Docker creates
+a folder with that name. Frigate's own dashboard uses MSE, which buffers more, and by default it
+refreshes a still picture once per minute when nothing moves.
+
+By default this setup is live view only: recording, snapshots and person/cat detection are off. Set
+`enabled: true` under `record`, `snapshots` and each camera's `detect` in `config.yml` to turn them on.
