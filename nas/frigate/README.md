@@ -57,5 +57,7 @@ By default this setup is live view only: recording, snapshots and person/cat det
 If the LSC camera is several seconds late even on this page, its internal frame queue is probably
 stuck full: its log (`/var/log/messages`) keeps repeating `The frame list in the Chn reached the
 limitation of frame depth!`. Rebooting the camera clears it (measured: 2.7 s before, about 0.5 s
-after). What triggers it is not known yet. The no-SD install does this reboot by itself, see
+after). Seen once (2026-12-23): after a night to day switch, the camera ran at about 23 fps instead of
+15, too much for its CPU, and the queue filled up as soon as the stream was opened. The no-SD install
+does this reboot by itself, see
 `queue_watch.sh` in [`installer/no-sd`](../../installer/no-sd/README.md).
