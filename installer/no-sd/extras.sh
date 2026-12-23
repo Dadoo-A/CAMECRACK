@@ -118,6 +118,9 @@ fi
 # --- reset button: 3 short presses => AP mode ---
 [ -f "$CC/button_watch.sh" ] && /bin/sh "$CC/button_watch.sh" >/dev/null 2>&1 &
 
+# --- video delay: reboot when the camera app's frame queue stays stuck full ---
+[ -f "$CC/queue_watch.sh" ] && /bin/sh "$CC/queue_watch.sh" >/dev/null 2>&1 &
+
 # --- telnet (passwordless root shell on port 24): OFF unless $CC/telnet_on exists ---
 # The PC tool drives PTZ through the web page (/ptz), so no open shell is needed day to
 # day. Enable it with TELNET=on in the SD card's liberator.conf (or insert the SD card:

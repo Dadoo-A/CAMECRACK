@@ -143,6 +143,7 @@ $SRC/webcfg.sh|webcfg.sh
 $SRC/webcfg_handler.sh|webcfg_handler.sh
 $SRC/ap_mode.sh|ap_mode.sh
 $SRC/button_watch.sh|button_watch.sh
+$SRC/queue_watch.sh|queue_watch.sh
 $SRC/uninstall.sh|uninstall.sh
 $SRC/recover_cfg.sh|recover_cfg.sh
 $SRC/led.sh|led.sh

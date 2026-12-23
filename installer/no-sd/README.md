@@ -17,6 +17,7 @@ which copies this folder from the card's `camecrack/` directory.
 | `webcfg.sh`, `webcfg_handler.sh` | Wi-Fi setup web page (port 80); also the **captive portal** in AP mode. |
 | `ap_mode.sh` | **AP mode (hotspot)** to re-provision offline — see [`AP-NOTES.md`](AP-NOTES.md). |
 | `button_watch.sh` | 3 short presses on the reset button within 5 s → AP mode. |
+| `queue_watch.sh` | Reboots the camera when its frame queue stays stuck full for 5 minutes (picture ~3 s late). At most once per hour; disable with `touch /etc/config/camecrack/queue_watch_off`. |
 | `recover_cfg.sh` | No-op replacement bound over `/usr/sbin/recover_cfg.sh`: a long press no longer wipes the Tuya config (the camera just reboots). |
 | `ap-bin.tar.xz` | Static hostapd 2.8 + captive DNS (musl, ARMv5), 88 KB compressed; unpacked to RAM (`/tmp`) only in AP mode. Source/recipe: [`ap/`](ap/). |
 | `ptzctl.xz`, `ptz.conf` | Motor control (36 KB compressed, unpacked to `/tmp/ptzctl`). Recipe: [`ptz/`](ptz/). |
