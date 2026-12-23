@@ -53,3 +53,8 @@ refreshes a still picture once per minute when nothing moves.
 
 By default this setup is live view only: recording, snapshots and person/cat detection are off. Set
 `enabled: true` under `record`, `snapshots` and each camera's `detect` in `config.yml` to turn them on.
+
+If the LSC camera is several seconds late even on this page, its internal frame queue is probably
+stuck full: its log (`/var/log/messages`) keeps repeating `The frame list in the Chn reached the
+limitation of frame depth!`. Rebooting the camera clears it (measured: 2.7 s before, about 0.5 s
+after). What triggers it is not known yet.
