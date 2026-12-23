@@ -7,9 +7,10 @@
 #   HOST_IP       LAN IP of this host (WebRTC live view)
 #   LSC_HOST      IP of the AK3918EV330 camera (RTSP 554)
 #   YY_HOST       IP of the YYOS camera (RTSP 8554)
+#   LSC_WEB_PASSWORD   password of the LSC web page (user admin), to move it from /cams
 #
 # Before the first start, copy into ${CONFIG_ROOT}/frigate/:
-#   config.example.yml (as config.yml) and cams.html
+#   config.example.yml (as config.yml), cams.html and ptz.py
 services:
   frigate:
     image: ghcr.io/blakeblackshear/frigate:0.18.4
@@ -42,3 +43,26 @@ services:
       - "127.0.0.1:8554:8554"          # RTSP restream, no login: local use (Home Assistant on this host)
       - "${HOST_IP}:8555:8555/tcp"     # WebRTC
       - "${HOST_IP}:8555:8555/udp"
+
+  # Moves the cameras for /cams. The reverse proxy sends /ptz here, see README.md.
+  ptz:
+    image: python:3.13-alpine
+    container_name: frigate-ptz
+    restart: unless-stopped
+    command: ["python", "-u", "/ptz.py"]
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]     # read ptz.py whoever owns it
+    security_opt: ["no-new-privileges:true"]
+    labels:
+      - wud.tag.include=^\d+\.\d+-alpine$$
+    environment:
+      - PYTHONDONTWRITEBYTECODE=1
+      - FRIGATE=frigate:8971
+      - LSC_HOST=${LSC_HOST:?set LSC_HOST}
+      - YY_HOST=${YY_HOST:?set YY_HOST}
+      - LSC_WEB_PASSWORD=${LSC_WEB_PASSWORD:?set LSC_WEB_PASSWORD}
+    volumes:
+      - ${CONFIG_ROOT}/frigate/ptz.py:/ptz.py:ro
+    ports:
+      - "127.0.0.1:8972:8972"
