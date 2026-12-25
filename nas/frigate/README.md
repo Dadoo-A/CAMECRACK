@@ -56,6 +56,10 @@ Frigate. Copy it to `${CONFIG_ROOT}/frigate/` **before** updating the stack, oth
 a folder with that name. Frigate's own dashboard uses MSE, which buffers more, and by default it
 refreshes a still picture once per minute when nothing moves.
 
+WebRTC video goes straight to port 8555 of the host, not through the reverse proxy. Where that port
+cannot be reached, as over some VPNs, the page waits 3 seconds, then plays the same video through the
+reverse proxy (MSE), slightly later than WebRTC. No extra port to open.
+
 The **Private mode** button (Frigate admins only) turns both cameras off in Frigate: every open page
 hides the picture and stops its stream, Frigate's dashboard follows, and the state survives a restart.
 It does not move the cameras by itself: a companion app on the PC listens to this state and
